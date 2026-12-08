@@ -1,26 +1,31 @@
-"""`python -m claude_doc_export SNAPSHOT_DIR DOC_ID OUT_DIR`"""
+"""`python -m claude_doc_export [--svg] SNAPSHOT_DIR DOC_ID OUT_DIR`"""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from .adapters import SnapshotSource, write_bundle
+from .adapters import NodeSvgRenderer, SnapshotSource, write_bundle
 from .core import export_doc
 from .model import ExportError
 
+_SCRIPT = Path(__file__).resolve().parent.parent / "tools" / "render_svg.mjs"
+
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        print("usage: claude_doc_export SNAPSHOT_DIR DOC_ID OUT_DIR", file=sys.stderr)
+    svg = "--svg" in argv
+    args = [a for a in argv if a != "--svg"]
+    if len(args) != 3:
+        print("usage: claude_doc_export [--svg] SNAPSHOT_DIR DOC_ID OUT_DIR", file=sys.stderr)
         return 2
-    root, doc_id, out = Path(argv[0]), argv[1], Path(argv[2])
+    root, doc_id, out = Path(args[0]), args[1], Path(args[2])
+    renderer = NodeSvgRenderer(_SCRIPT) if svg else None
     try:
-        bundle = export_doc(SnapshotSource(root), doc_id)
+        bundle = export_doc(SnapshotSource(root), doc_id, renderer)
     except ExportError as err:
         print(f"export failed: {err}", file=sys.stderr)
         return 1
     write_bundle(bundle, out)
-    print(f"wrote {out}: doc.md, {len(bundle.widgets)} widget(s), manifest.json")
+    print(f"wrote {out}: doc.md, {len(bundle.widgets)} widget(s), {len(bundle.svgs)} svg, manifest.json")
     return 0
 
 

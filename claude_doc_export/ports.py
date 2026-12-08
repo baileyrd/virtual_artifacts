@@ -12,3 +12,8 @@ class DocSource(Protocol):
 
     def read_widget(self, node_id: str) -> Widget:
         """Widget code and version; raise WidgetUnreadable if it cannot be read."""
+
+
+class SvgRenderer(Protocol):
+    def render(self, widget: Widget) -> str:
+        """First-frame SVG of the widget; raise RenderFailed if it cannot."""

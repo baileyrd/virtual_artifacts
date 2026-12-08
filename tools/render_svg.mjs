@@ -1,6 +1,5 @@
-// Proof of concept, NOT part of the package. Renders a stateless exported widget (.jsx) to a standalone .svg.
-// Dev-only deps (not installed by the exporter): react, react-dom, esbuild. Needs Nano's go before adoption.
-// Token values below are placeholders; the real --cds-* palette is unknown. Stateful widgets render their first frame only.
+// Renders an exported widget (.jsx) to a standalone .svg: the first frame only, so hook-driven motion is frozen.
+// Token values below are placeholders; the real --cds-* palette is unknown. Deps: see tools/package.json.
 // usage: node tools/render_svg.mjs widgets/<id>.jsx out.svg
 import {transformSync} from 'esbuild'; import React from 'react'; import {renderToStaticMarkup} from 'react-dom/server'; import fs from 'fs';
 globalThis.React = React;

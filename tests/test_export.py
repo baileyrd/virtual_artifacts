@@ -4,10 +4,12 @@ import unittest
 from pathlib import Path
 
 from claude_doc_export import (
-    Doc, PlaceholderMismatch, Widget, WidgetUnreadable, export_doc, parse_embeds,
+    Doc, PlaceholderMismatch, RenderFailed, Widget, WidgetUnreadable, export_doc, parse_embeds,
 )
 from claude_doc_export.adapters import SnapshotSource, write_bundle
 from claude_doc_export.cli import main
+
+HAS_RENDERER = (Path(__file__).parent.parent / "tools" / "node_modules").is_dir()
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -62,6 +64,26 @@ class ExportTests(unittest.TestCase):
         with self.assertRaises(PlaceholderMismatch):
             export_doc(source, "d1")
 
+    def test_svg_snapshot_is_embedded_and_mapped(self) -> None:
+        class Fake:
+            def render(self, widget: Widget) -> str:
+                return "<svg/>"
+
+        source = FakeSource(Doc("T", MD_ONE, HTML_ONE), {"n1": Widget("n1", "C", 2)})
+        bundle = export_doc(source, "d1", Fake())
+        self.assertEqual(bundle.markdown, "a\n\n[![arch & flow](widgets/n1.svg)](widgets/n1.jsx)\n")
+        self.assertEqual(bundle.svgs, {"n1": "<svg/>"})
+        self.assertEqual(bundle.manifest["widgets"]["n1"]["svg"], "widgets/n1.svg")
+
+    def test_render_failure_fails_loudly(self) -> None:
+        class Broken:
+            def render(self, widget: Widget) -> str:
+                raise RenderFailed(widget.node_id, "boom")
+
+        source = FakeSource(Doc("T", MD_ONE, HTML_ONE), {"n1": Widget("n1", "C", 1)})
+        with self.assertRaisesRegex(RenderFailed, "node/n1"):
+            export_doc(source, "d1", Broken())
+
     def test_parse_embeds_ignores_non_node_figures(self) -> None:
         page = '<figure><figcaption>plain</figcaption></figure>' + HTML_ONE
         self.assertEqual([e.node_id for e in parse_embeds(page)], ["n1"])
@@ -76,6 +98,24 @@ class SnapshotTests(unittest.TestCase):
             manifest = json.loads((out_dir / "manifest.json").read_text())
             self.assertEqual(manifest["widgets"]["b072e4a5-ef7e"]["version"], 1)
             self.assertIn("useState", (out_dir / "widgets/b072e4a5-ef7e.jsx").read_text())
+
+    @unittest.skipUnless(HAS_RENDERER, "run `npm install` in tools/ first")
+    def test_real_svg_render(self) -> None:
+        with tempfile.TemporaryDirectory() as out:
+            self.assertEqual(main(["--svg", str(FIXTURES), "scratch-motion", out]), 0)
+            svg = (Path(out) / "widgets/b072e4a5-ef7e.svg").read_text()
+            self.assertTrue(svg.startswith("<svg"))
+            self.assertIn("A dot moves across a line", svg)
+
+    @unittest.skipUnless(HAS_RENDERER, "run `npm install` in tools/ first")
+    def test_invalid_widget_code_is_reported_by_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "d" / "widgets").mkdir(parents=True)
+            for name, text in (("title.txt", "T"), ("export.md", MD_ONE), ("export.html", HTML_ONE)):
+                (root / "d" / name).write_text(text)
+            (root / "d" / "widgets" / "n1.json").write_text(json.dumps({"code": "export default (", "pub": 1}))
+            self.assertEqual(main(["--svg", str(root), "d", str(root / "out")]), 1)
 
     def test_corrupt_widget_file_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

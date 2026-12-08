@@ -4,7 +4,7 @@ Checked 2026-12-08 against live docs through the Docs and Artifact connector too
 
 ## Bottom line
 
-Markdown and HTML export both lose every widget (diagram, chart, motion). The widget is still fully recoverable: its node holds the whole drawing as a JSX module, readable with the Docs `read` tool. Joining export text to widget code needs the node ID, which only the HTML export carries. The spike in this repo does that join. Rendering the module to a standalone SVG works for stateless widgets (proved, see below) but needs a JSX runtime, which is a dependency decision.
+Markdown and HTML export both lose every widget (diagram, chart, motion). The widget is still fully recoverable: its node holds the whole drawing as a JSX module, readable with the Docs `read` tool. Joining export text to widget code needs the node ID, which only the HTML export carries. The spike in this repo does that join. Rendering the module to a standalone SVG works (first frame only) and ships as an optional `--svg` step.
 
 ## Claims from the Dec 7 voice call
 
@@ -32,9 +32,9 @@ Markdown and HTML export both lose every widget (diagram, chart, motion). The wi
 | Animation | widget JSX with React hooks | as widget | as widget | code yes; a static SVG snapshot loses the motion, so ship the module and replay it |
 | Standalone HTML artifact | `index.html` and extra files, private to the user | not applicable (no Markdown or HTML export; read files directly) | the file is the artifact | yes, `list_files` and `read_file` |
 
-## Rendering a widget to SVG (scratch proof, not in the package)
+## Rendering a widget to SVG
 
-`tools/render_svg.mjs` transpiles a widget with esbuild, renders it with `react-dom/server`, and prefixes a `<style>` that defines the `--cds-*` tokens (placeholder values, light and dark). The Desktop viewer design widget (node `89ae88e3-215c`, 5.2 KB SVG out) rendered correctly: boxes, arrows, labels and the accent box all present. Stateful widgets render their first frame only. Needs react, react-dom and esbuild as dev-only dependencies, so it waits for a go.
+Optional `--svg` flag, approved by Nano 2026-12-08 with react, react-dom and esbuild as dev-only dependencies in `tools/package.json` (run `npm install` there). The `.jsx` stays the master; the `.svg` is a first-frame snapshot, so hook-driven motion is frozen in it, and doc.md then embeds the SVG as an image linking to the `.jsx`. `tools/render_svg.mjs` transpiles a widget with esbuild, renders it with `react-dom/server`, and prefixes a `<style>` that defines the `--cds-*` tokens (placeholder values, light and dark). The Desktop viewer design widget (node `89ae88e3-215c`, 5.2 KB SVG out) rendered correctly: boxes, arrows, labels and the accent box all present. Stateful widgets render their first frame only. 
 
 ## Notes for the out-of-scope work (nothing built)
 

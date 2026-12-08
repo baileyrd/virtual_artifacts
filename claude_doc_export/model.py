@@ -14,6 +14,12 @@ class WidgetUnreadable(ExportError):
         self.node_id = node_id
 
 
+class RenderFailed(ExportError):
+    def __init__(self, node_id: str, reason: str) -> None:
+        super().__init__(f"widget node/{node_id} could not be rendered to svg: {reason}")
+        self.node_id = node_id
+
+
 class PlaceholderMismatch(ExportError):
     """Markdown placeholders and HTML embeds disagree, so widgets cannot be linked."""
 
@@ -47,6 +53,10 @@ class Widget:
     def filename(self) -> str:
         return f"{self.node_id}.jsx"
 
+    @property
+    def svg_filename(self) -> str:
+        return f"{self.node_id}.svg"
+
 
 @dataclass(frozen=True)
 class Bundle:
@@ -54,4 +64,5 @@ class Bundle:
 
     markdown: str
     widgets: tuple[Widget, ...]
+    svgs: dict[str, str]  # node id -> first-frame snapshot, empty when not rendered
     manifest: dict[str, object]
