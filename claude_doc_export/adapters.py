@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
 
-from .model import Bundle, Doc, RenderFailed, Widget, WidgetUnreadable
+from .model import Bundle, Doc, DocUnreadable, RenderFailed, Widget, WidgetUnreadable
 
 
 class SnapshotSource:
@@ -21,28 +22,39 @@ class SnapshotSource:
 
     def read_doc(self, doc_id: str) -> Doc:
         base = self._root / doc_id
-        return Doc(
-            title=(base / "title.txt").read_text(encoding="utf-8").strip(),
-            markdown=(base / "export.md").read_text(encoding="utf-8"),
-            html=(base / "export.html").read_text(encoding="utf-8"),
-        )
+        try:
+            return Doc(
+                title=(base / "title.txt").read_text(encoding="utf-8").strip(),
+                markdown=(base / "export.md").read_text(encoding="utf-8"),
+                html=(base / "export.html").read_text(encoding="utf-8"),
+            )
+        except (OSError, UnicodeDecodeError) as err:
+            raise DocUnreadable(doc_id, repr(err)) from err
 
-    def read_widget(self, node_id: str) -> Widget:
-        for path in self._root.glob(f"*/widgets/{node_id}.json"):
-            return _parse_widget(node_id, path)
-        raise WidgetUnreadable(node_id, "no snapshot file")
+    def read_widget(self, doc_id: str, node_id: str) -> Widget:
+        path = self._root / doc_id / "widgets" / f"{node_id}.json"
+        if not path.is_file():
+            raise WidgetUnreadable(node_id, f"no snapshot file {path}")
+        return _parse_widget(node_id, path)
 
 
 def _parse_widget(node_id: str, path: Path) -> Widget:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        return Widget(node_id, str(raw["code"]), int(raw["pub"]))
+        code, pub = raw["code"], raw["pub"]
     except (OSError, ValueError, KeyError, TypeError) as err:
         raise WidgetUnreadable(node_id, f"{path.name}: {err!r}") from err
+    if not isinstance(code, str) or type(pub) is not int:
+        raise WidgetUnreadable(node_id, f"{path.name}: code must be str and pub int")
+    return Widget(node_id, code, pub)
 
 
 class NodeSvgRenderer:
-    """Runs tools/render_svg.mjs; needs `npm install` in tools/ first."""
+    """Runs tools/render_svg.mjs; needs `npm install` in tools/ first.
+
+    Widget code is untrusted: the script evaluates it under node's permission
+    model with an empty environment. Network is not blocked by that model.
+    """
 
     def __init__(self, script: Path) -> None:
         self._script = script
@@ -55,12 +67,13 @@ class NodeSvgRenderer:
                 done = subprocess.run(
                     ["node", str(self._script), str(src), str(dst)],
                     capture_output=True, text=True, timeout=60, check=False,
+                    env={"PATH": os.environ.get("PATH", "")},
                 )
             except (OSError, subprocess.TimeoutExpired) as err:
                 raise RenderFailed(widget.node_id, repr(err)) from err
             if done.returncode != 0:
-                last = (done.stderr.strip().splitlines() or ["no output"])[-1]
-                raise RenderFailed(widget.node_id, last)
+                tail = " | ".join(done.stderr.strip().splitlines()[-3:]) or "no output"
+                raise RenderFailed(widget.node_id, tail)
             return dst.read_text(encoding="utf-8")
 
 
@@ -70,8 +83,9 @@ def write_bundle(bundle: Bundle, out_dir: Path) -> None:
     (out_dir / "doc.md").write_text(bundle.markdown, encoding="utf-8")
     for widget in bundle.widgets:
         (widgets_dir / widget.filename).write_text(widget.code, encoding="utf-8")
-    for node_id, svg in bundle.svgs.items():
-        (widgets_dir / f"{node_id}.svg").write_text(svg, encoding="utf-8")
+    for widget in bundle.widgets:
+        if widget.node_id in bundle.svgs:
+            (widgets_dir / widget.svg_filename).write_text(bundle.svgs[widget.node_id], encoding="utf-8")
     (out_dir / "manifest.json").write_text(
         json.dumps(bundle.manifest, indent=2) + "\n", encoding="utf-8"
     )

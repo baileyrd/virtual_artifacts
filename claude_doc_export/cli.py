@@ -18,13 +18,15 @@ def main(argv: list[str]) -> int:
         print("usage: claude_doc_export [--svg] SNAPSHOT_DIR DOC_ID OUT_DIR", file=sys.stderr)
         return 2
     root, doc_id, out = Path(args[0]), args[1], Path(args[2])
+    if svg:
+        print("--svg: widget code is untrusted and will be evaluated in a node sandbox (no network block)", file=sys.stderr)
     renderer = NodeSvgRenderer(_SCRIPT) if svg else None
     try:
         bundle = export_doc(SnapshotSource(root), doc_id, renderer)
-    except ExportError as err:
+        write_bundle(bundle, out)
+    except (ExportError, OSError) as err:
         print(f"export failed: {err}", file=sys.stderr)
         return 1
-    write_bundle(bundle, out)
     print(f"wrote {out}: doc.md, {len(bundle.widgets)} widget(s), {len(bundle.svgs)} svg, manifest.json")
     return 0
 

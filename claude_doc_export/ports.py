@@ -8,10 +8,13 @@ from .model import Doc, Widget
 
 class DocSource(Protocol):
     def read_doc(self, doc_id: str) -> Doc:
-        """Markdown and HTML exports of the doc's tab."""
+        """Markdown and HTML exports of the doc's tab; raise DocUnreadable on failure."""
 
-    def read_widget(self, node_id: str) -> Widget:
-        """Widget code and version; raise WidgetUnreadable if it cannot be read."""
+    def read_widget(self, doc_id: str, node_id: str) -> Widget:
+        """Widget code and version; raise WidgetUnreadable if it cannot be read.
+
+        Read errors must surface as ExportError subclasses, never raw OSError.
+        """
 
 
 class SvgRenderer(Protocol):

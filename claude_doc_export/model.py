@@ -8,6 +8,15 @@ class ExportError(Exception):
     """Base class: every export failure is loud and names what failed."""
 
 
+class DocUnreadable(ExportError):
+    def __init__(self, doc_id: str, reason: str) -> None:
+        super().__init__(f"doc {doc_id} unreadable: {reason}")
+
+
+class InvalidNodeId(ExportError):
+    """A node ID from the export is not a safe file name; refuse rather than guess."""
+
+
 class WidgetUnreadable(ExportError):
     def __init__(self, node_id: str, reason: str) -> None:
         super().__init__(f"widget node/{node_id} unreadable: {reason}")
@@ -65,4 +74,4 @@ class Bundle:
     markdown: str
     widgets: tuple[Widget, ...]
     svgs: dict[str, str]  # node id -> first-frame snapshot, empty when not rendered
-    manifest: dict[str, object]
+    manifest: dict[str, object]  # JSON-ready: doc_id, title, widgets{id: file, version, [svg], captions}
