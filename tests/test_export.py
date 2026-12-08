@@ -11,7 +11,9 @@ from claude_doc_export import (
     Doc, DocUnreadable, InvalidNodeId, PlaceholderMismatch, RenderFailed, Widget,
     WidgetUnreadable, export_doc, parse_embeds,
 )
-from claude_doc_export.adapters import SnapshotSource
+import base64
+
+from claude_doc_export.adapters import SnapshotSource, write_snapshot
 from claude_doc_export.cli import main
 
 ROOT = Path(__file__).parent
@@ -204,6 +206,20 @@ class SnapshotTests(unittest.TestCase):
                 make_snapshot(Path(tmp), bad)
                 with self.assertRaises(WidgetUnreadable):
                     SnapshotSource(Path(tmp)).read_widget("d", "n1")
+
+    def test_write_snapshot_round_trips_through_the_exporter(self) -> None:
+        b64 = lambda text: base64.b64encode(text.encode()).decode()  # noqa: E731
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_snapshot(root, "d", "T", b64(MD_ONE), b64(HTML_ONE), {"n1": ("CODE", 4)})
+            code, _ = run_cli(str(root), "d", str(root / "out"))
+            manifest = json.loads((root / "out" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(code, 0)
+        self.assertEqual(manifest["widgets"]["n1"]["version"], 4)
+
+    def test_write_snapshot_rejects_bad_base64(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(DocUnreadable):
+            write_snapshot(Path(tmp), "d", "T", "!!", "!!", {})
 
     def test_missing_doc_is_an_export_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,6 +1,8 @@
 """I/O adapters: a snapshot-directory DocSource and the bundle writer."""
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import subprocess
@@ -75,6 +77,30 @@ class NodeSvgRenderer:
                 tail = " | ".join(done.stderr.strip().splitlines()[-3:]) or "no output"
                 raise RenderFailed(widget.node_id, tail)
             return dst.read_text(encoding="utf-8")
+
+
+def write_snapshot(
+    root: Path, doc_id: str, title: str, markdown_b64: str, html_b64: str,
+    widgets: dict[str, tuple[str, int]],
+) -> None:
+    """Write a SnapshotSource folder from Docs tool results.
+
+    markdown_b64 and html_b64 are the `bytes_b64` fields of the Docs `export`
+    results; widgets maps node id to (code, pub) from the Docs `read` of each node.
+    """
+    base = root / doc_id
+    try:
+        md, html = (base64.b64decode(v, validate=True).decode("utf-8") for v in (markdown_b64, html_b64))
+    except (binascii.Error, UnicodeDecodeError) as err:
+        raise DocUnreadable(doc_id, f"export is not base64 utf-8: {err!r}") from err
+    (base / "widgets").mkdir(parents=True, exist_ok=True)
+    (base / "title.txt").write_text(title + "\n", encoding="utf-8")
+    (base / "export.md").write_text(md, encoding="utf-8")
+    (base / "export.html").write_text(html, encoding="utf-8")
+    for node_id, (code, pub) in widgets.items():
+        (base / "widgets" / f"{node_id}.json").write_text(
+            json.dumps({"code": code, "pub": pub}, indent=1), encoding="utf-8"
+        )
 
 
 def write_bundle(bundle: Bundle, out_dir: Path) -> None:

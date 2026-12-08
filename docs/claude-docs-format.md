@@ -51,4 +51,8 @@ Optional `--svg` flag, approved by Nano 2026-12-08, with react, react-dom and es
 
 `claude_doc_export/` writes `doc.md`, `widgets/<node>.jsx` (plus `.svg` with `--svg`) and `manifest.json` (node ID to file, version, svg, captions). Parsing and linking are pure; the read sits behind the `DocSource` port, the render behind the `SvgRenderer` port. An unreadable widget, a failed render, an unsafe node ID or a placeholder mismatch aborts with an error naming the cause. Run tests with `python -m unittest discover -s tests -t .`.
 
-Usage: `python -m claude_doc_export [--svg] SNAPSHOT_DIR DOC_ID OUT_DIR`, where `SNAPSHOT_DIR/DOC_ID/` holds `title.txt`, `export.md`, `export.html` (the Docs `export` results for markdown and html, decoded from base64) and `widgets/<node>.json` (`{"code": …, "pub": …}` from the Docs `read` of each widget node). `tests/fixtures/scratch-motion` is a real captured example. Capture is manual today because the Docs tools only run inside a Claude session.
+Usage: `python -m claude_doc_export [--svg] SNAPSHOT_DIR DOC_ID OUT_DIR`, where `SNAPSHOT_DIR/DOC_ID/` holds `title.txt`, `export.md`, `export.html` (the Docs `export` results for markdown and html, decoded from base64) and `widgets/<node>.json` (`{"code": …, "pub": …}` from the Docs `read` of each widget node). `tests/fixtures/scratch-motion` is a real captured example. Capture is a step inside a Claude session, because the Docs tools only run there. In that session:
+
+1. `export` the tab as markdown and as html; keep each result's `bytes_b64`.
+2. `read` the doc outline and note each embed's `ref` (`node/<id>`), then `read` each widget node (`engine: widget`) for its `code` and `pub`.
+3. Call `claude_doc_export.adapters.write_snapshot(root, doc_id, title, markdown_b64, html_b64, {node_id: (code, pub)})`, then run the CLI above.
