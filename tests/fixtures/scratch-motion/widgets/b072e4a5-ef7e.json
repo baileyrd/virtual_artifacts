@@ -1,0 +1,4 @@
+{
+ "code": "export default () => { const [x, setX] = React.useState(40); React.useEffect(() => { const t = setInterval(() => setX(v => v > 720 ? 40 : v + 5), 50); return () => clearInterval(t); }, []); return <svg viewBox='0 0 760 120' role='img' aria-label='A dot moves across a line' fontSize='13'><text data-claude-text-id='title' x='24' y='28' fontSize='15' fontWeight='600' fill='var(--cds-text-primary)'>A dot moves across a line</text><circle cx={x} cy='80' r='10' fill='var(--cds-chart-categorical-1)' style={{transition: 'cx 1s'}}/></svg>; };",
+ "pub": 1
+}
