@@ -32,6 +32,18 @@ Markdown and HTML export both lose every widget (diagram, chart, motion). A diag
 | Animation | widget JSX with React hooks | as widget | as widget | code yes; a static SVG snapshot loses the motion, so ship the module and replay it |
 | Standalone HTML artifact | `index.html` and extra files, private to the user | not applicable (no Markdown or HTML export; read files directly) | the file is the artifact | yes, `list_files` and `read_file` |
 
+## Standalone HTML in practice, and other tools
+
+Tested 2026-12-08 with files Nano supplied or that sit in Nano's account.
+
+| Sample | What it is | Result |
+|---|---|---|
+| Claude artifact "Apprentice Return Replay" | web page, one 510 KB `index.html`, canvas drawing driven by `requestAnimationFrame` and a Play button | Saved file runs with no errors; pressing Play advanced the readout (energy 40 to 22 in 3 s). Lossless. Only outside reference is a Google Fonts link. |
+| Gemini Canvas diagram, as a downloaded HTML file | one 160 KB self-contained page: SVG diagram, Prev/Next step buttons, CSS-animated flowing arrows, Gemini's runtime stylesheet inlined | Runs from the saved file with no errors; Next moved to "Step 1 / 4" and the active arrows animated. Lossless. The file arrived wrapped in a markdown code fence, which must be stripped. Only outside references are Google Fonts. |
+| Gemini chat, as copied page HTML | the rendered chat page | Text and tables survive. The diagram is only a sandboxed iframe shell on a Google content domain, with no app code in the page. Same loss pattern as a Claude Doc export. |
+
+Reading: where a tool's visual is a self-contained HTML page, saving the file keeps everything, motion included. The loss happens in text exports and page copies, which carry a reference to the visual, not the visual. ChatGPT Canvas is untested (no sample yet); its help page lists PDF, Markdown and Word export for documents only.
+
 ## Rendering a widget to SVG
 
 Optional `--svg` flag, approved by Nano 2026-12-08, with react, react-dom and esbuild as dev-only dependencies in `tools/package.json` (run `npm install` there). The `.jsx` stays the master. The `.svg` is a first-frame snapshot, so hook-driven motion is frozen in it; doc.md then embeds the SVG as an image linking to the `.jsx`. A widget that fails to render aborts the export with its node ID.
