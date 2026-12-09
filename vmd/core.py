@@ -60,6 +60,11 @@ class Store:
             return "document"
         return None
 
+    def paths(self) -> list[str]:
+        """Every path, documents and views, sorted."""
+        q = "SELECT path FROM view UNION SELECT path FROM rev ORDER BY 1"
+        return [r[0] for r in self._db.execute(q)]
+
     def head(self, path: str) -> str | None:
         row = self._db.execute(
             "SELECT hash FROM rev WHERE path=? ORDER BY rowid DESC LIMIT 1", (path,)
