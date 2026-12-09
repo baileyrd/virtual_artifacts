@@ -66,6 +66,21 @@ class Store:
             return "document"
         return None
 
+    def paths(self) -> list[str]:
+        """Every path, documents and views, sorted."""
+        q = "SELECT path FROM view UNION SELECT path FROM rev ORDER BY 1"
+        return [r[0] for r in self._db.execute(q)]
+
+    def document_head(self, path: str) -> tuple[str, str]:
+        """Return the revision ID and body from the same SQLite row."""
+        row = self._db.execute(
+            "SELECT id, body FROM rev WHERE path=? ORDER BY rowid DESC LIMIT 1",
+            (path,),
+        ).fetchone()
+        if row is None:
+            raise FileNotFoundError(path)
+        return row[0], row[1]
+
     def head(self, path: str) -> str | None:
         row = self._db.execute(
             "SELECT id FROM rev WHERE path=? ORDER BY rowid DESC LIMIT 1", (path,)
