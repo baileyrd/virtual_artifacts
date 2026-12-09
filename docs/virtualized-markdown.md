@@ -116,3 +116,7 @@ _Rendered 2026-12-09T04:10Z from mill_board, remind_me._
 ## Relation to other work
 
 rusty_doc_view renders Claude Docs from claude.ai and reads no local docs, so there is no overlap. Its `DocRef` has room for a `Local` variant if this yields a local format.
+
+## Spike in this repo
+
+`vmd/` is a stdlib-only Python prototype of the same design (the Rust crate follows in the workspace): `Store` (SQLite, versioned documents, view definitions, snapshots, `describe`), a `Source` protocol, and a pure `render`. Views use a minimal `{{var}}` / `{% each query %}` template instead of minijinja. Tests: `tests/test_vmd.py`.
