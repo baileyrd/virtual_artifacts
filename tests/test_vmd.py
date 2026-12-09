@@ -56,3 +56,13 @@ class StoreTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExampleTest(unittest.TestCase):
+    def test_roadmap_renders_from_captured_real_data(self):
+        from vmd.example import build
+
+        out = build().open("docs/roadmap.md")
+        self.assertIn("- [next] #1589 Design spike", out)
+        self.assertIn("- [later] #1590", out)
+        self.assertIn("- 2026-12-08: Design decision", out)
