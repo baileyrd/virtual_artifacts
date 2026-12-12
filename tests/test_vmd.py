@@ -1,6 +1,6 @@
 import unittest
 
-from vmd import Conflict, MissingSnapshot, Store
+from vmd import Conflict, MissingSnapshot, Store, render
 
 
 class FakeSource:
@@ -53,6 +53,30 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             Store().open("nope.md")
 
+
+
+class RenderLiteralTest(unittest.TestCase):
+    def render(self, template, rows=(), variables=None):
+        d = {"template": template, "vars": variables or {},
+             "queries": {"cards": {"source": "s", "op": "cards"}}}
+        return render(d, lambda *_: list(rows))
+
+    def test_unknown_placeholders_survive(self):
+        text = "Use {{name}} and {{ other.x }} in templates.\n"
+        self.assertEqual(self.render(text), text)
+
+    def test_values_are_not_rescanned(self):
+        out = self.render("{{a}}|{% each cards %}{{title}}{% end %}",
+                          rows=[{"title": "{{a}}"}], variables={"a": "{{b}}", "b": "X"})
+        self.assertEqual(out, "{{b}}|{{a}}")
+
+    def test_missing_row_key_is_literal_and_vars_visible_in_loop(self):
+        out = self.render("{% each cards %}{{p}}:{{gone}};{% end %}", rows=[{}], variables={"p": "1"})
+        self.assertEqual(out, "1:{{gone}};")
+
+    def test_unknown_loop_is_literal(self):
+        text = "{% each nope %}{{x}}{% end %}"
+        self.assertEqual(self.render(text), text)
 
 
 class ExampleTest(unittest.TestCase):
