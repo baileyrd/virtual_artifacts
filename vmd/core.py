@@ -167,9 +167,18 @@ class Store:
 
     def open(self, path: str) -> str:
         """The single read entry point: document body or rendered view."""
-        if self.kind(path) == "view":
-            return render(self.view(path), self.rows)
-        return self.read(path)
+        return self.open_rev(path)[1]
+
+    def open_rev(self, path: str) -> tuple[str, str]:
+        """(etag, body) from one consistent read: document revision ID, or view content hash."""
+        if self.kind(path) != "view":
+            return self.document_head(path)
+        self._db.execute("BEGIN")  # one read snapshot across every query the view renders
+        try:
+            body = render(self.view(path), self.rows)
+        finally:
+            self._db.rollback()
+        return _hash(body), body
 
 
 _LOOP = re.compile(r"\{% each (\w+) %\}(.*?)\{% end %\}", re.S)
