@@ -5,11 +5,14 @@ so the Store stays the single source. Core never imports an adapter.
 """
 from __future__ import annotations
 
+import logging
 import pathlib
 from dataclasses import dataclass
 from typing import Callable, Literal, Protocol
 
-from .core import Store, _hash
+from .core import Store
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -20,9 +23,18 @@ class Stat:
     readonly: bool
 
 
+@dataclass(frozen=True)
+class Content:
+    """Bytes and the validator they were read under, from one consistent read."""
+
+    etag: str
+    body: str
+
+
 class Mount(Protocol):
     def list(self) -> list[str]: ...
     def stat(self, path: str) -> Stat: ...
+    def fetch(self, path: str) -> Content: ...
     def read(self, path: str) -> str: ...
     def write(self, path: str, body: str, base: str | None) -> str:
         """Documents only; raises PermissionError (view) or Conflict (stale base). Returns new etag."""
@@ -43,19 +55,23 @@ class StoreMount:
         return self._s.paths()
 
     def stat(self, path: str) -> Stat:
-        if self._s.kind(path) == "view":
-            body = self._s.open(path)
-            return Stat("view", len(body.encode()), _hash(body), readonly=True)
-        etag, body = self._s.document_head(path)
-        return Stat("document", len(body.encode()), etag, readonly=False)
+        etag, body = self._s.open_rev(path)
+        view = self._s.kind(path) == "view"
+        return Stat("view" if view else "document", len(body.encode()), etag, readonly=view)
+
+    def fetch(self, path: str) -> Content:
+        return Content(*self._s.open_rev(path))
 
     def read(self, path: str) -> str:
-        return self._s.open(path)
+        return self.fetch(path).body
 
     def write(self, path: str, body: str, base: str | None) -> str:
         etag = self._s.write(path, body, base).id
-        for cb in self._subs:
-            cb(path)
+        for cb in self._subs:  # the write is committed: a failing watcher must not report failure
+            try:
+                cb(path)
+            except Exception:
+                log.exception("mount watcher failed for %s", path)
         return etag
 
     def watch(self, on_change: Callable[[str], None]) -> None:
