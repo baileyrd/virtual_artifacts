@@ -120,7 +120,7 @@ rusty_doc_view renders Claude Docs from claude.ai and reads no local docs, so th
 
 ## Spike in this repo
 
-`vmd/` is a stdlib-only Python prototype of the same design (the Rust crate follows in the workspace): `Store` (SQLite, versioned documents, view definitions, snapshots, `describe`), a `Source` protocol, and a pure `render`. Views use a minimal `{{var}}` / `{% each query %}` template instead of minijinja. Tests: `tests/test_vmd.py`.
+`vmd/` is a stdlib-only Python prototype of the same design (the Rust crate follows in the workspace): `Store` (SQLite, versioned documents, view definitions, snapshots, `describe`), a `Source` protocol, and a pure `render`. Views use a minimal `{{var}}` / `{% each query %}` template instead of minijinja: unknown `{{x}}` stays literal and substituted values are never re-scanned. Tests: `tests/test_vmd.py`.
 
 `vmd/sources.py` maps captured remind-me and Mill Board tool output to records, and `python -m vmd.example` renders `docs/roadmap.md` from fictional, hand-written fixtures in `vmd/fixtures/`. Live MCP calls stay with the caller; the mappers are pure.
 
