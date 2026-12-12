@@ -1,0 +1,24 @@
+{
+  "lanes": [
+    {
+      "lane": "next",
+      "cards": [
+        {
+          "number": 1,
+          "title": "Draft a moon garden guide",
+          "column": "ready"
+        }
+      ]
+    },
+    {
+      "lane": "later",
+      "cards": [
+        {
+          "number": 2,
+          "title": "Sketch the seed index",
+          "column": "backlog"
+        }
+      ]
+    }
+  ]
+}
