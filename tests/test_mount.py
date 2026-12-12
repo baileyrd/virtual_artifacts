@@ -53,6 +53,19 @@ class MountTest(unittest.TestCase):
         v = m.fetch("docs/roadmap.md")
         self.assertEqual(v.etag, m.stat("docs/roadmap.md").etag)
 
+    def test_two_handles_each_keep_their_own_base(self):
+        m = mount()
+        a = m.fetch("docs/a.md")  # handle 1 opens A
+        m.write("docs/a.md", "B", m.stat("docs/a.md").etag)  # stat observes A; B lands
+        b = m.fetch("docs/a.md")  # handle 2 opens after B
+        self.assertEqual(b.body, "B")
+        self.assertEqual(b.etag, m.stat("docs/a.md").etag)
+        self.assertNotEqual(a.etag, b.etag)
+        with self.assertRaises(Conflict):  # handle 1 holds A's bytes and A's etag
+            m.write("docs/a.md", "from-1", a.etag)
+        m.write("docs/a.md", "from-2", b.etag)
+        self.assertEqual(m.read("docs/a.md"), "from-2")
+
     def test_failing_watcher_does_not_mask_committed_write(self):
         m, seen = mount(), []
 
