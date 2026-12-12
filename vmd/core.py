@@ -167,24 +167,47 @@ class Store:
 
     def open(self, path: str) -> str:
         """The single read entry point: document body or rendered view."""
-        if self.kind(path) == "view":
-            return render(self.view(path), self.rows)
-        return self.read(path)
+        return self.open_rev(path)[1]
+
+    def open_rev(self, path: str) -> tuple[str, str]:
+        """(etag, body) from one consistent read: document revision ID, or view content hash."""
+        if self.kind(path) != "view":
+            return self.document_head(path)
+        self._db.execute("BEGIN")  # one read snapshot across every query the view renders
+        try:
+            body = render(self.view(path), self.rows)
+        finally:
+            self._db.rollback()
+        return _hash(body), body
 
 
 _LOOP = re.compile(r"\{% each (\w+) %\}(.*?)\{% end %\}", re.S)
 _VAR = re.compile(r"\{\{ ?([\w.]+) ?\}\}")
 
 
+def _fill(text: str, ctx: Record) -> str:
+    """Substitute known `{{name}}`; unknown placeholders stay verbatim (they are literal text)."""
+    return _VAR.sub(lambda m: str(ctx[m[1]]) if m[1] in ctx else m[0], text)
+
+
 def render(definition: Mapping[str, object], rows) -> str:
-    """Pure: definition + snapshot rows -> markdown. `{% each q %}...{% end %}` loops a query."""
+    """Pure: definition + snapshot rows -> markdown. `{% each q %}...{% end %}` loops a query.
+
+    Single pass: substituted values are never re-scanned, and unknown `{{x}}` or
+    `{% each x %}` are kept as literal text rather than erased.
+    """
     queries = definition.get("queries", {})
-    data = {n: rows(q["source"], q["op"], q.get("args", {})) for n, q in queries.items()}
-
-    def fill(text: str, ctx: Record) -> str:
-        return _VAR.sub(lambda m: str(ctx.get(m[1], "")), text)
-
-    def loop(m: re.Match[str]) -> str:
-        return "".join(fill(m[2], r) for r in data.get(m[1], []))
-
-    return fill(_LOOP.sub(loop, definition["template"]), definition.get("vars", {}))
+    variables = definition.get("vars", {})
+    template = definition["template"]
+    out: list[str] = []
+    pos = 0
+    for m in _LOOP.finditer(template):
+        out.append(_fill(template[pos:m.start()], variables))
+        pos = m.end()
+        if m[1] not in queries:
+            out.append(m[0])
+            continue
+        q = queries[m[1]]
+        out.extend(_fill(m[2], {**variables, **r}) for r in rows(q["source"], q["op"], q.get("args", {})))
+    out.append(_fill(template[pos:], variables))
+    return "".join(out)
